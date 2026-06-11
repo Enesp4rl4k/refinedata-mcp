@@ -4,11 +4,14 @@ RefineData MCP is a Model Context Protocol (MCP) server that provides data prepa
 
 ## Features
 
-- Big Data Analysis: Uses DuckDB to extract statistics from large CSV and Parquet files without fully loading them into memory.
-- PII Anonymization: Integrates Microsoft Presidio to automatically mask Personally Identifiable Information (emails, phone numbers).
-- Toxicity Filtering: Uses Detoxify (HuggingFace) to filter out toxic text rows.
-- Quantitative Simplifier: Calculates percentiles, skewness, and correlation matrices to provide LLMs with statistical summaries instead of raw data arrays.
-- Data Processing: Handles missing data imputation and structural cleaning using Polars.
+- **Big Data Analysis**: Uses DuckDB to extract statistics from large CSV and Parquet files without fully loading them into memory.
+- **Web Scraping Pipeline**: Automatically extracts and cleans HTML tables from live URLs.
+- **Live Database Connection**: Connects to PostgreSQL and SQLite via DuckDB to query massive databases out-of-core.
+- **Auto-Visualization**: Generates statistical charts (Heatmaps, Boxplots, Scatter) and sends them directly to the LLM UI as Base64 images.
+- **PII Anonymization**: Integrates Microsoft Presidio to automatically mask Personally Identifiable Information (emails, phone numbers).
+- **Toxicity Filtering**: Uses Detoxify (HuggingFace) to filter out toxic text rows.
+- **Quantitative Simplifier**: Calculates percentiles, skewness, and correlation matrices to provide LLMs with statistical summaries instead of raw data arrays.
+- **Data Processing**: Handles missing data imputation and structural cleaning using Polars.
 
 ## Installation
 
@@ -55,6 +58,9 @@ The server exposes the following tools to the connected LLM:
 - `anonymize_data`: Masks PII in specified text columns.
 - `filter_toxic_data`: Removes rows exceeding the toxicity threshold.
 - `simplify_quant_data`: Extracts percentiles and correlations for quantitative data.
+- `scrape_web_data`: Extracts data tables from live URLs.
+- `query_db`: Executes SQL queries on PostgreSQL/SQLite databases directly.
+- `visualize_dataset`: Generates charts (scatter, heatmap, boxplot, bar) and returns them as rendering-ready images.
 
 ## Testing
 
