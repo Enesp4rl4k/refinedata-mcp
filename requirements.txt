@@ -1,10 +1,33 @@
+# pyproject.toml is the source of truth. This file installs EVERYTHING for
+# convenience (equivalent to `pip install -e ".[all]"`).
+#
+# For a lean install, prefer extras instead:
+#   pip install -e .                # core only (analyze_data, query_db)
+#   pip install -e ".[scraping]"    # + web scraper
+#   pip install -e ".[viz]"         # + visualizer
+#   pip install -e ".[pii]"         # + PII anonymizer
+#   pip install -e ".[toxicity]"    # + toxicity filter
+#   pip install -e ".[all]"         # everything
+
+# Core
 mcp>=1.2.0
 polars>=1.5.0
 duckdb>=1.0.0
-scipy>=1.14.0
-numpy>=1.26.0
-flatten_json>=0.1.14
+
+# [pii]
 presidio-analyzer>=2.2.353
 presidio-anonymizer>=2.2.353
-detoxify>=0.5.2
 spacy>=3.7.0
+
+# [toxicity]
+detoxify>=0.5.2
+
+# [scraping]
+requests>=2.31.0
+beautifulsoup4>=4.12.0
+lxml>=5.0.0
+pandas>=2.0.0
+
+# [viz]
+matplotlib>=3.8.0
+seaborn>=0.13.0

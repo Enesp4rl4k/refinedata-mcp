@@ -1,67 +1,70 @@
-import requests
-from bs4 import BeautifulSoup
-import polars as pl
-import json
-import os
+from io import StringIO
 
-def scrape_web(url: str, output_path: str = "scraped_data.csv") -> str:
+from refinedata_mcp import config
+from refinedata_mcp.logic.io_utils import ToolError, tool_result, validate_output_path, write_frame
+from refinedata_mcp.logic.net_utils import validate_url
+
+_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
+)
+
+
+@tool_result
+def scrape_web(url: str, output_path: str = "scraped_data.csv") -> dict:
     """
-    Connects to a URL, strips ads/scripts, extracts the largest HTML table, 
-    converts it to a structured DataFrame, and saves it.
+    Connects to a URL, strips ads/scripts, extracts the largest HTML table,
+    converts it to a structured DataFrame, and saves it. Requests to private/
+    internal addresses are blocked (SSRF guard).
     """
+    validate_output_path(output_path)
+    validate_url(url)
+
     try:
-        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'}
-        response = requests.get(url, headers=headers, timeout=10)
-        response.raise_for_status()
-        
-        soup = BeautifulSoup(response.text, 'html.parser')
-        
-        # Remove scripts and styles
-        for script in soup(["script", "style", "nav", "footer", "header"]):
-            script.decompose()
-            
-        # Find all tables
-        tables = soup.find_all('table')
-        if not tables:
-            # Fallback to pure text extraction
-            text = soup.get_text(separator=' ', strip=True)
-            return json.dumps({
-                "status": "partial_success",
-                "message": "No tables found. Extracted raw text.",
-                "raw_text_snippet": text[:500] + "..."
-            })
-            
-        # Find the largest table (presumably the main data table)
-        largest_table = max(tables, key=lambda t: len(t.find_all('tr')))
-        
-        # Parse table using Pandas (easier for HTML tables) and convert to Polars
-        import pandas as pd
-        from io import StringIO
-        
-        dfs = pd.read_html(StringIO(str(largest_table)))
-        if not dfs:
-            return json.dumps({"error": "Failed to parse the HTML table."})
-            
-        pdf = dfs[0]
-        pdf.columns = pdf.columns.astype(str)
-        df = pl.from_pandas(pdf)
-        
-        # Clean column names
-        new_cols = [c.strip().lower().replace(" ", "_") for c in df.columns]
-        df.columns = new_cols
-        
-        if output_path.endswith('.csv'):
-            df.write_csv(output_path)
-        elif output_path.endswith('.parquet'):
-            df.write_parquet(output_path)
-            
-        return json.dumps({
-            "status": "success",
-            "source_url": url,
-            "rows_extracted": df.height,
-            "columns_extracted": df.width,
-            "output_file": output_path
-        })
-        
-    except Exception as e:
-        return json.dumps({"error": f"Failed to scrape {url}: {str(e)}"})
+        import requests
+        from bs4 import BeautifulSoup
+    except ImportError as exc:
+        raise ToolError(
+            'Web scraping needs the optional "scraping" dependencies. '
+            'Install with: pip install "refinedata-mcp[scraping]"'
+        ) from exc
+
+    response = requests.get(
+        url, headers={"User-Agent": _USER_AGENT}, timeout=config.HTTP_TIMEOUT
+    )
+    response.raise_for_status()
+
+    soup = BeautifulSoup(response.text, "html.parser")
+    for tag in soup(["script", "style", "nav", "footer", "header"]):
+        tag.decompose()
+
+    tables = soup.find_all("table")
+    if not tables:
+        text = soup.get_text(separator=" ", strip=True)
+        return {
+            "status": "partial_success",
+            "message": "No tables found. Extracted raw text.",
+            "raw_text_snippet": text[:500] + "...",
+        }
+
+    largest_table = max(tables, key=lambda t: len(t.find_all("tr")))
+
+    import pandas as pd
+    import polars as pl
+
+    dfs = pd.read_html(StringIO(str(largest_table)))
+    if not dfs:
+        raise ToolError("Failed to parse the HTML table.")
+
+    pdf = dfs[0]
+    pdf.columns = pdf.columns.astype(str)
+    df = pl.from_pandas(pdf)
+    df.columns = [c.strip().lower().replace(" ", "_") for c in df.columns]
+
+    write_frame(df, output_path)
+    return {
+        "source_url": url,
+        "rows_extracted": df.height,
+        "columns_extracted": df.width,
+        "output_file": output_path,
+    }

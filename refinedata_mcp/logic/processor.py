@@ -1,54 +1,57 @@
 import polars as pl
-import json
-import os
 
-def process_and_filter_data(file_path: str, output_path: str, handle_missing: str = "drop") -> str:
+from refinedata_mcp.logic.io_utils import (
+    ToolError,
+    collect_streaming,
+    count_rows,
+    load_frame,
+    tool_result,
+    validate_output_path,
+    write_frame,
+)
+
+_VALID_STRATEGIES = ("drop", "ffill", "mean")
+
+
+@tool_result
+def process_and_filter_data(
+    file_path: str,
+    output_path: str,
+    handle_missing: str = "drop",
+) -> dict:
     """
-    Cleans structural issues in a dataset using Polars for high performance.
-    Handles missing values based on the strategy.
+    Cleans structural issues in a dataset using Polars (lazy + streaming).
+    Removes exact duplicates and handles missing values via the chosen strategy.
     """
-    if not os.path.exists(file_path):
-        return json.dumps({"error": f"File not found: {file_path}"})
-        
-    try:
-        if file_path.endswith('.csv'):
-            df = pl.read_csv(file_path)
-        elif file_path.endswith('.parquet'):
-            df = pl.read_parquet(file_path)
-        else:
-            return json.dumps({"error": "Unsupported file format. Use .csv or .parquet"})
-            
-        initial_rows = df.height
-        
-        # Remove perfect duplicates
-        df = df.unique()
-        
-        # Handle missing data
-        if handle_missing == "drop":
-            df = df.drop_nulls()
-        elif handle_missing == "ffill":
-            df = df.fill_null(strategy="forward")
-        elif handle_missing == "mean":
-            # Only fill numeric columns with mean
-            for col in df.columns:
-                if df[col].dtype in pl.NUMERIC_DTYPES:
-                    mean_val = df[col].mean()
-                    df = df.with_columns(df[col].fill_null(mean_val))
-                    
-        final_rows = df.height
-        
-        # Save processed data
-        if output_path.endswith('.csv'):
-            df.write_csv(output_path)
-        elif output_path.endswith('.parquet'):
-            df.write_parquet(output_path)
-            
-        return json.dumps({
-            "status": "success",
-            "initial_rows": initial_rows,
-            "final_rows": final_rows,
-            "removed_rows": initial_rows - final_rows,
-            "output_file": output_path
-        })
-    except Exception as e:
-        return json.dumps({"error": str(e)})
+    if handle_missing not in _VALID_STRATEGIES:
+        raise ToolError(
+            f"Unknown handle_missing '{handle_missing}'. Use one of {_VALID_STRATEGIES}."
+        )
+    validate_output_path(output_path)
+
+    initial_rows = count_rows(file_path)
+    lf = load_frame(file_path, lazy=True).unique()
+
+    if handle_missing == "drop":
+        lf = lf.drop_nulls()
+    elif handle_missing == "ffill":
+        lf = lf.fill_null(strategy="forward")
+    elif handle_missing == "mean":
+        numeric_cols = [
+            name for name, dtype in lf.collect_schema().items() if dtype.is_numeric()
+        ]
+        if numeric_cols:
+            lf = lf.with_columns(
+                [pl.col(c).fill_null(pl.col(c).mean()) for c in numeric_cols]
+            )
+
+    result = collect_streaming(lf)
+    write_frame(result, output_path)
+    final_rows = result.height
+
+    return {
+        "initial_rows": initial_rows,
+        "final_rows": final_rows,
+        "removed_rows": initial_rows - final_rows,
+        "output_file": output_path,
+    }
