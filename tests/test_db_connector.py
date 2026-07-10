@@ -1,10 +1,49 @@
 import json
+import sqlite3
 
 import pytest
 
 duckdb = pytest.importorskip("duckdb")
 
 from refinedata_mcp.logic.db_connector import query_database
+
+
+@pytest.fixture
+def sqlite_db(tmp_path):
+    """A real SQLite file, exercising the ATTACH ... TYPE SQLITE path."""
+    path = tmp_path / "app.sqlite"
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE users (id INTEGER, name TEXT)")
+    conn.executemany(
+        "INSERT INTO users VALUES (?, ?)", [(1, "alice"), (2, "bob"), (3, "carol")]
+    )
+    conn.commit()
+    conn.close()
+    return str(path)
+
+
+def test_query_real_sqlite_db(sqlite_db, tmp_path):
+    # DuckDB's sqlite extension is downloaded on first use; skip offline.
+    try:
+        probe = duckdb.connect(":memory:")
+        probe.execute("INSTALL sqlite; LOAD sqlite;")
+        probe.close()
+    except duckdb.Error as exc:
+        pytest.skip(f"duckdb sqlite extension unavailable: {exc}")
+
+    out = str(tmp_path / "users.parquet")
+    result = json.loads(
+        query_database(sqlite_db, "SELECT * FROM external_db.users WHERE id >= 2", out)
+    )
+    assert result["status"] == "success"
+    assert result["rows_extracted"] == 2
+
+    con = duckdb.connect(":memory:")
+    try:
+        names = con.execute(f"SELECT name FROM '{out}' ORDER BY name").fetchall()
+    finally:
+        con.close()
+    assert names == [("bob",), ("carol",)]
 
 
 def test_query_csv_to_parquet(dirty_csv, tmp_path):

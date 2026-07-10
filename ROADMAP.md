@@ -5,7 +5,8 @@ Status legend: ✅ done · 🚧 in progress · ⏳ planned
 ## Phase 0 — Hygiene ✅
 - ✅ `pyproject.toml` as the packaging source of truth
 - ✅ `LICENSE` (MIT)
-- ✅ Pin Python (`>=3.11,<3.13` — heavy deps lack 3.13/3.14 wheels)
+- ✅ Python `>=3.11`; core/`[scraping]`/`[viz]` run on 3.13+, only the
+  `[pii]`/`[toxicity]` ML extras are pinned by their own wheel availability
 - ✅ Honest streaming/in-memory documentation (see README)
 - ✅ Drop dead dependencies (`scipy`, `flatten_json` were never imported)
 
@@ -20,8 +21,8 @@ Status legend: ✅ done · 🚧 in progress · ⏳ planned
 - ✅ `process_data` & `simplify_quant_data`: lazy `scan_*` + streaming collect
 - ✅ `filter_toxic_data`: batched model inference (was row-by-row)
 - ✅ `analyze_data` & `query_db`: already DuckDB out-of-core
-- ⏳ `anonymize_data`: presidio `BatchAnalyzerEngine` + chunked streaming
-  (currently per-cell; correct but not yet batched)
+- ✅ `anonymize_data`: presidio `BatchAnalyzerEngine`/`BatchAnonymizerEngine`
+  (spaCy `nlp.pipe()` batching instead of per-cell `.analyze()` calls)
 
 ## Phase 3 — Observability, config, guard-rails ✅
 - ✅ `config.py` (env-driven) + `logging_utils.py` (logs to stderr)
@@ -36,14 +37,19 @@ Status legend: ✅ done · 🚧 in progress · ⏳ planned
 
 ## Phase 5 — Tests & CI ✅
 - ✅ `pytest` suite under `tests/` covering all tools (extras `importorskip`-ed)
-- ✅ GitHub Actions: ruff + pytest on Python 3.11 / 3.12
-- ⏳ Coverage gate, integration tests against a real sqlite/postgres
+- ✅ GitHub Actions: ruff + pytest on Python 3.11 / 3.12 / 3.13
+- ✅ Coverage gate (`pytest-cov`, CI `--cov-fail-under=75`)
+- ✅ Integration test against a real SQLite file (`ATTACH ... TYPE SQLITE`)
+- ⏳ Integration test against a real Postgres (needs a CI service container)
 
 ## Phase 6 — Packaging & adoption ✅ (foundation)
 - ✅ Optional dependency extras: `[pii] [toxicity] [scraping] [viz] [all]`
 - ✅ Lazy imports so missing extras give an actionable install hint
 - ✅ Console entry point (`refinedata-mcp`) + `python -m refinedata_mcp`
-- ⏳ Publish to PyPI; `uvx refinedata-mcp` zero-setup run
+- ✅ Release workflow (`.github/workflows/release.yml`, PyPI trusted
+  publishing on `v*.*.*` tag push) + `CHANGELOG.md` + `uvx` README docs
+- ⏳ First tag push + PyPI trusted-publisher setup (manual, one-time,
+  requires PyPI project ownership — see below)
 
 ## Phase 7 — Capability growth ⏳
 - ⏳ Dataset-handle / session registry (avoid re-parsing files between steps)

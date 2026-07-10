@@ -44,6 +44,8 @@ DB_READ_ONLY = _bool("REFINEDATA_DB_READ_ONLY", True)
 
 # --- PII / toxicity ----------------------------------------------------------
 PII_LANGUAGE = os.environ.get("REFINEDATA_PII_LANGUAGE", "en")
+# Batch size for presidio's BatchAnalyzerEngine (spaCy nlp.pipe chunk size).
+PII_BATCH_SIZE = _int("REFINEDATA_PII_BATCH_SIZE", 256)
 DETOXIFY_MODEL = os.environ.get("REFINEDATA_DETOXIFY_MODEL", "original")
 TOXICITY_BATCH_SIZE = _int("REFINEDATA_TOXICITY_BATCH_SIZE", 256)
 

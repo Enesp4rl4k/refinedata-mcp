@@ -47,9 +47,30 @@ The PII tool also needs a spaCy model:
 python -m spacy download en_core_web_sm
 ```
 
-> Supported Python: **3.11–3.12** (the heavy ML deps don't ship 3.13/3.14 wheels yet).
+> Supported Python: **3.11+** for core/`[scraping]`/`[viz]`; the `[pii]`/`[toxicity]`
+> extras are pinned to **3.11–3.12** until spaCy/PyTorch ship newer wheels.
 
 ## Configuration for MCP clients
+
+Once published, run with zero local setup via [`uv`](https://docs.astral.sh/uv/) —
+no clone, no venv:
+
+```json
+{
+  "mcpServers": {
+    "RefineDataMCP": {
+      "command": "uvx",
+      "args": ["--from", "refinedata-mcp[all]", "refinedata-mcp"]
+    }
+  }
+}
+```
+
+Drop `[all]` (or swap in `[scraping]`, `[viz]`, etc.) to install only the
+extras you need. `uvx` fetches the package into an isolated, cached
+environment on first run.
+
+### Running from a local checkout
 
 ```json
 {
@@ -77,6 +98,7 @@ python -m spacy download en_core_web_sm
 | `REFINEDATA_DB_READ_ONLY` | `true` | Attach external databases read-only |
 | `REFINEDATA_DB_TIMEOUT` | `60` | Best-effort DB query timeout (seconds, 0 = off) |
 | `REFINEDATA_PII_LANGUAGE` | `en` | Presidio scan language |
+| `REFINEDATA_PII_BATCH_SIZE` | `256` | Cells per spaCy `nlp.pipe()` batch in `anonymize_data` |
 | `REFINEDATA_DETOXIFY_MODEL` | `original` | Detoxify model variant |
 
 ## Security notes
