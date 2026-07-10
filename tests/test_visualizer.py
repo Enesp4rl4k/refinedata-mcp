@@ -4,6 +4,7 @@ pytest.importorskip("matplotlib")
 pytest.importorskip("seaborn")
 pytest.importorskip("pandas")
 pytest.importorskip("polars")
+pytest.importorskip("pyarrow")
 
 from mcp.server.fastmcp import Image
 

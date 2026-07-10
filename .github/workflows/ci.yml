@@ -11,7 +11,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        # 3.13 runs core + [scraping,viz]; the [pii]/[toxicity] extras still lack
+        # 3.13 wheels and are importorskip-ed in the suite, so this stays green.
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
 
@@ -31,4 +33,6 @@ jobs:
         run: ruff check .
 
       - name: Test
-        run: pytest -q
+        run: >
+          pytest -q --cov=refinedata_mcp --cov-report=term-missing
+          --cov-fail-under=75
