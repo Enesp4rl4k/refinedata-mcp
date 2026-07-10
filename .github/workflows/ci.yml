@@ -8,6 +8,20 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: refinedata
+          POSTGRES_PASSWORD: refinedata
+          POSTGRES_DB: refinedata_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     strategy:
       fail-fast: false
       matrix:
@@ -33,6 +47,8 @@ jobs:
         run: ruff check .
 
       - name: Test
+        env:
+          REFINEDATA_TEST_POSTGRES_DSN: postgresql://refinedata:refinedata@localhost:5432/refinedata_test
         run: >
           pytest -q --cov=refinedata_mcp --cov-report=term-missing
           --cov-fail-under=75

@@ -1,4 +1,5 @@
 import json
+import os
 import sqlite3
 
 import pytest
@@ -34,6 +35,44 @@ def test_query_real_sqlite_db(sqlite_db, tmp_path):
     out = str(tmp_path / "users.parquet")
     result = json.loads(
         query_database(sqlite_db, "SELECT * FROM external_db.users WHERE id >= 2", out)
+    )
+    assert result["status"] == "success"
+    assert result["rows_extracted"] == 2
+
+    con = duckdb.connect(":memory:")
+    try:
+        names = con.execute(f"SELECT name FROM '{out}' ORDER BY name").fetchall()
+    finally:
+        con.close()
+    assert names == [("bob",), ("carol",)]
+
+
+def test_query_real_postgres_db(tmp_path):
+    """Exercises the ATTACH ... TYPE POSTGRES path against a real server.
+
+    Skipped unless REFINEDATA_TEST_POSTGRES_DSN is set (CI runs a postgres
+    service container; local dev without one just skips this test).
+    """
+    dsn = os.environ.get("REFINEDATA_TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("REFINEDATA_TEST_POSTGRES_DSN not set")
+
+    try:
+        setup = duckdb.connect(":memory:")
+        setup.execute("INSTALL postgres; LOAD postgres;")
+        setup.execute(f"ATTACH '{dsn}' AS pg_setup (TYPE POSTGRES);")
+        setup.execute("DROP TABLE IF EXISTS pg_setup.people;")
+        setup.execute("CREATE TABLE pg_setup.people (id INTEGER, name TEXT);")
+        setup.execute(
+            "INSERT INTO pg_setup.people VALUES (1, 'alice'), (2, 'bob'), (3, 'carol');"
+        )
+        setup.close()
+    except duckdb.Error as exc:
+        pytest.skip(f"duckdb postgres extension unavailable or DB unreachable: {exc}")
+
+    out = str(tmp_path / "people.parquet")
+    result = json.loads(
+        query_database(dsn, "SELECT * FROM external_db.people WHERE id >= 2", out)
     )
     assert result["status"] == "success"
     assert result["rows_extracted"] == 2

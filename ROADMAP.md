@@ -40,7 +40,8 @@ Status legend: ✅ done · 🚧 in progress · ⏳ planned
 - ✅ GitHub Actions: ruff + pytest on Python 3.11 / 3.12 / 3.13
 - ✅ Coverage gate (`pytest-cov`, CI `--cov-fail-under=75`)
 - ✅ Integration test against a real SQLite file (`ATTACH ... TYPE SQLITE`)
-- ⏳ Integration test against a real Postgres (needs a CI service container)
+- ✅ Integration test against a real Postgres (CI `postgres:16` service
+  container; skips locally if `REFINEDATA_TEST_POSTGRES_DSN` isn't set)
 
 ## Phase 6 — Packaging & adoption ✅ (foundation)
 - ✅ Optional dependency extras: `[pii] [toxicity] [scraping] [viz] [all]`

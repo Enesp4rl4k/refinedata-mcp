@@ -26,6 +26,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `tests/test_db_connector.py::test_query_real_sqlite_db`: integration test
   against a real SQLite file via DuckDB's `ATTACH ... TYPE SQLITE`, not just
   DuckDB's own `read_csv_auto`.
+- `tests/test_db_connector.py::test_query_real_postgres_db`: integration test
+  against a real Postgres via `ATTACH ... TYPE POSTGRES`. CI runs a
+  `postgres:16` service container; skips locally unless
+  `REFINEDATA_TEST_POSTGRES_DSN` is set.
 - CI now enforces a coverage gate (`--cov-fail-under=75`).
 
 ## [2.1.0] — prior to changelog tracking
