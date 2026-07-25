@@ -7,15 +7,52 @@ the heavy tools stream data out-of-core instead of loading everything into RAM.
 
 ## Tools
 
+### Analysis & Profiling
+
 | Tool | Purpose | Engine | Scales beyond RAM? |
 |------|---------|--------|--------------------|
 | `analyze_data` | Row counts, schema, numeric stats | DuckDB | ✅ out-of-core |
-| `query_db` | Run SQL on PostgreSQL/SQLite → file | DuckDB | ✅ out-of-core |
-| `process_data` | Dedup + missing-value handling | Polars (lazy/streaming) | ◐ streamed |
+| `profile_data` | Per-column null rates, unique counts, sample values, date ranges | DuckDB | ✅ out-of-core |
+| `sample_data` | Preview N rows (head/tail/random/stratified) | DuckDB | ✅ out-of-core |
 | `simplify_quant_data` | Percentiles, skew, correlations | Polars (lazy/streaming) | ◐ streamed |
+| `validate_schema` | Check columns and types against an expected schema | DuckDB | ✅ out-of-core |
+
+### Cleaning & Transformation
+
+| Tool | Purpose | Engine | Scales beyond RAM? |
+|------|---------|--------|--------------------|
+| `process_data` | Dedup + missing-value handling | Polars (lazy/streaming) | ◐ streamed |
+| `convert_format` | CSV ↔ Parquet ↔ JSONL with compression options | Polars (lazy/streaming) | ◐ streamed |
+| `merge_datasets` | Join two datasets on key columns | DuckDB | ✅ out-of-core |
+| `detect_outliers` | IQR or z-score outlier extraction | DuckDB | ✅ out-of-core |
+
+### ML / NLP
+
+| Tool | Purpose | Engine | Scales beyond RAM? |
+|------|---------|--------|--------------------|
 | `filter_toxic_data` | Drop toxic rows (batched inference) | Detoxify | ✗ in-memory |
 | `anonymize_data` | Mask PII in text columns | Presidio NLP | ✗ in-memory |
+
+### Generation & Database
+
+| Tool | Purpose | Engine | Scales beyond RAM? |
+|------|---------|--------|--------------------|
+| `generate_synthetic_data` | Schema-driven synthetic dataset generation | Polars | ✗ in-memory |
+| `query_db` | Run SQL on PostgreSQL/SQLite → file | DuckDB | ✅ out-of-core |
 | `scrape_web_data` | Extract the main HTML table from a URL | requests + BeautifulSoup | ✗ in-memory |
+
+### Session Management
+
+| Tool | Purpose |
+|------|---------|
+| `load_dataset` | Load a file into the in-process cache, returns a handle |
+| `release_dataset` | Free a cached dataset from memory |
+| `list_datasets` | List all currently loaded dataset handles |
+
+### Visualization
+
+| Tool | Purpose | Engine | Scales beyond RAM? |
+|------|---------|--------|--------------------|
 | `visualize_dataset` | Heatmap/scatter/boxplot/bar → image | Matplotlib/Seaborn | ✗ in-memory |
 
 > ◐ = the streamable parts of the plan run in chunks; the result is materialized.
@@ -91,8 +128,11 @@ environment on first run.
 | Variable | Default | Effect |
 |----------|---------|--------|
 | `REFINEDATA_LOG_LEVEL` | `INFO` | Log verbosity (logs go to stderr) |
+| `REFINEDATA_AUDIT_LOG` | unset | Path to a JSONL audit log file (tool name, status, duration) |
 | `REFINEDATA_MAX_FILE_SIZE_MB` | `1024` | Reject in-memory loads larger than this (0 = off) |
 | `REFINEDATA_WORKDIR` | unset | Sandbox: restrict all file reads/writes to this dir |
+| `REFINEDATA_ENABLED_TOOLS` | `all` | Comma-separated tool names to expose, or `all` |
+| `REFINEDATA_MAX_CONCURRENT` | `0` | Max simultaneous tool calls (0 = unlimited) |
 | `REFINEDATA_HTTP_TIMEOUT` | `15` | Web scraper request timeout (seconds) |
 | `REFINEDATA_ALLOW_PRIVATE_URLS` | `false` | Allow scraping private/loopback IPs (SSRF override) |
 | `REFINEDATA_DB_READ_ONLY` | `true` | Attach external databases read-only |
@@ -107,6 +147,7 @@ environment on first run.
   (SSRF guard). Override only for trusted local use with `REFINEDATA_ALLOW_PRIVATE_URLS=true`.
 - `query_db` executes the SQL you pass it and attaches databases **read-only** by default.
 - Set `REFINEDATA_WORKDIR` to confine file access to a single directory.
+- Set `REFINEDATA_ENABLED_TOOLS` to expose only a subset of tools in multi-tenant setups.
 - This server is built for a **single trusted user** (your agent). Do not expose it
   to untrusted input without adding allow-lists.
 
@@ -114,7 +155,7 @@ environment on first run.
 
 ```bash
 pip install -e ".[dev]"
-pytest
+python -m pytest
 ```
 
 Tests for optional features `importorskip` their dependencies, so the suite runs

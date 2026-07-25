@@ -8,11 +8,18 @@ import functools
 import importlib
 import json
 import os
+import threading
+import time
 
 from refinedata_mcp import config
-from refinedata_mcp.logging_utils import get_logger
+from refinedata_mcp.logging_utils import audit, get_logger
 
 logger = get_logger(__name__)
+
+# Semaphore for MAX_CONCURRENT rate limiting (None = unlimited).
+_SEMAPHORE: threading.Semaphore | None = (
+    threading.Semaphore(config.MAX_CONCURRENT) if config.MAX_CONCURRENT > 0 else None
+)
 
 SUPPORTED_FORMATS = (".csv", ".parquet")
 
@@ -24,24 +31,59 @@ class ToolError(Exception):
 def tool_result(func):
     """Wrap a tool so it returns a JSON string with a uniform contract.
 
-    The wrapped function returns a ``dict`` on success ("status": "success"
-    is added if absent). ``ToolError`` and any unexpected exception become
-    ``{"error": ...}``.
+    - On success: adds ``"status": "success"`` if absent, then JSON-serialises.
+    - On ToolError or unexpected exception: returns ``{"error": ...}``.
+    - Enforces MAX_CONCURRENT semaphore when configured.
+    - Appends a record to the audit log when REFINEDATA_AUDIT_LOG is set.
     """
 
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
+        tool_name = func.__name__
+        # Build a sanitised args dict for audit logging
+        audit_args: dict = {}
         try:
+            import inspect
+            sig = inspect.signature(func)
+            bound = sig.bind(*args, **kwargs)
+            bound.apply_defaults()
+            audit_args = dict(bound.arguments)
+        except Exception:
+            pass  # audit logging is best-effort
+
+        start = time.monotonic()
+        acquired = False
+
+        try:
+            if _SEMAPHORE is not None:
+                if not _SEMAPHORE.acquire(timeout=30):
+                    err = "Server is busy (max concurrent tool calls reached). Retry shortly."
+                    audit(tool_name, "error", args=audit_args, error=err)
+                    return json.dumps({"error": err})
+                acquired = True
+
             result = func(*args, **kwargs)
             if isinstance(result, dict) and "error" not in result:
                 result.setdefault("status", "success")
+            duration_ms = (time.monotonic() - start) * 1000
+            audit(tool_name, "success", args=audit_args, duration_ms=duration_ms)
             return json.dumps(result, indent=2, default=str)
+
         except ToolError as exc:
-            logger.warning("%s: %s", func.__name__, exc)
+            duration_ms = (time.monotonic() - start) * 1000
+            logger.warning("%s: %s", tool_name, exc)
+            audit(tool_name, "error", args=audit_args, error=str(exc), duration_ms=duration_ms)
             return json.dumps({"error": str(exc)})
+
         except Exception as exc:  # surface unexpected failures as structured errors
-            logger.exception("%s failed", func.__name__)
+            duration_ms = (time.monotonic() - start) * 1000
+            logger.exception("%s failed", tool_name)
+            audit(tool_name, "error", args=audit_args, error=str(exc), duration_ms=duration_ms)
             return json.dumps({"error": str(exc)})
+
+        finally:
+            if acquired and _SEMAPHORE is not None:
+                _SEMAPHORE.release()
 
     return wrapper
 

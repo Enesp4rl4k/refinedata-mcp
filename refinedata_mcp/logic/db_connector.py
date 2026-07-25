@@ -3,7 +3,7 @@ import threading
 import duckdb
 
 from refinedata_mcp import config
-from refinedata_mcp.logic.io_utils import enforce_sandbox, tool_result
+from refinedata_mcp.logic.io_utils import enforce_sandbox, tool_result, validate_output_path
 
 
 @tool_result
@@ -17,7 +17,7 @@ def query_database(
     query result directly to a Parquet/CSV file out-of-core. External databases
     are attached read-only by default (REFINEDATA_DB_READ_ONLY).
     """
-    enforce_sandbox(output_path)
+    validate_output_path(output_path)
 
     con = duckdb.connect(database=":memory:")
     timer = None

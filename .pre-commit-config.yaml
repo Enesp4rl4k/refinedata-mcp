@@ -1,0 +1,25 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.0
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.11.0
+    hooks:
+      - id: mypy
+        additional_dependencies:
+          - types-requests
+        args: [--ignore-missing-imports, --no-strict-optional]
+        files: ^refinedata_mcp/
+
+  - repo: local
+    hooks:
+      - id: pytest-fast
+        name: pytest (fast subset — no ML extras)
+        language: system
+        entry: pytest tests/ -x -q --ignore=tests/test_toxin_filter.py --ignore=tests/test_anonymizer.py
+        pass_filenames: false
+        stages: [pre-push]

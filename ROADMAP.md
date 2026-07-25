@@ -33,7 +33,8 @@ Status legend: ✅ done · 🚧 in progress · ⏳ planned
 - ✅ SSRF guard in the web scraper (`net_utils.validate_url`)
 - ✅ Optional filesystem sandbox (`REFINEDATA_WORKDIR`)
 - ✅ DB attached read-only by default + best-effort query timeout
-- ⏳ Per-tool allow-lists for production multi-tenant exposure
+- ✅ Per-tool allow-list (`REFINEDATA_ENABLED_TOOLS`) for production
+  multi-tenant exposure
 
 ## Phase 5 — Tests & CI ✅
 - ✅ `pytest` suite under `tests/` covering all tools (extras `importorskip`-ed)
@@ -52,8 +53,46 @@ Status legend: ✅ done · 🚧 in progress · ⏳ planned
 - ⏳ First tag push + PyPI trusted-publisher setup (manual, one-time,
   requires PyPI project ownership — see below)
 
-## Phase 7 — Capability growth ⏳
-- ⏳ Dataset-handle / session registry (avoid re-parsing files between steps)
-- ⏳ New tools: schema validation, data profiling report, format conversion,
-  smart sampling, outlier detection
-- ⏳ Documentation site + examples, CHANGELOG discipline
+## Phase 7 — Capability growth ✅ (core complete)
+
+### New tools added
+- ✅ `profile_data` — detailed per-column profiling (null rates, unique counts,
+  sample values, date ranges) via DuckDB out-of-core
+- ✅ `sample_data` — smart sampling: head / tail / random / stratified via DuckDB
+- ✅ `validate_schema` — check columns and types against an expected schema mapping
+- ✅ `convert_format` — CSV ↔ Parquet ↔ JSONL with compression options (Polars lazy)
+- ✅ `merge_datasets` — out-of-core JOIN between two files via DuckDB
+- ✅ `detect_outliers` — IQR and z-score outlier extraction via DuckDB (NaN-safe)
+- ✅ `generate_synthetic_data` — schema-driven synthetic data, no ML dependencies
+
+### Session registry
+- ✅ `logic/session.py` — in-process dataset cache (thread-safe)
+- ✅ `load_dataset` / `release_dataset` / `list_datasets` tools
+- ✅ Avoids re-parsing the same file across multi-step agent pipelines
+
+### Infrastructure
+- ✅ `tool_result` decorator: semaphore-based `REFINEDATA_MAX_CONCURRENT` throttle
+- ✅ Structured JSONL audit log (`REFINEDATA_AUDIT_LOG`) with tool name, status,
+  args, and wall-clock duration
+- ✅ `anonymizer.py`: double-checked locking for thread-safe singleton init
+- ✅ `visualizer.py`: Image-aware error wrapper (errors return JSON, not exceptions)
+- ✅ `db_connector.py`: `validate_output_path` guards output format
+- ✅ `quant_simplifier.py`: empty correlation dicts filtered from output
+- ✅ `.pre-commit-config.yaml`: ruff + mypy + fast pytest subset
+
+### Test coverage
+- ✅ 100 tests passing (19 skipped — ML extras not installed)
+- ✅ New test files: `test_profiler`, `test_sampler`, `test_schema_validator`,
+  `test_converter`, `test_outlier_detector`, `test_merger`,
+  `test_synthetic_generator`, `test_session`
+- ✅ `test_visualizer` updated: errors now assert JSON responses, not exceptions
+- ✅ `test_server` updated: graceful skip on Pydantic/Image incompatibility +
+  delegation tests for all new tools
+
+## Phase 8 — Advanced features ⏳
+- ⏳ Multi-language PII: `REFINEDATA_PII_LANGUAGE=en,tr,de` (comma-separated list)
+- ⏳ Interactive/Plotly plot option for `visualize_dataset` (HTML output)
+- ⏳ Histogram support in `analyze_data` / `profile_data` (DuckDB `APPROX_QUANTILE`)
+- ⏳ First PyPI tag push + trusted-publisher setup
+- ⏳ Documentation site (MkDocs) + pipeline examples
+- ⏳ CHANGELOG automation (`git-cliff` or `commitizen`)

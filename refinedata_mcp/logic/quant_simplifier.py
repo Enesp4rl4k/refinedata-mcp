@@ -37,12 +37,14 @@ def simplify_quantitative_data(file_path: str) -> dict:
     correlations: dict = {}
     if len(numeric_cols) > 1:
         for i, col1 in enumerate(numeric_cols):
-            correlations[col1] = {}
+            col_corrs: dict = {}
             for j, col2 in enumerate(numeric_cols):
                 if i < j:  # upper triangle only, to save context window
                     corr = df.select(pl.corr(col1, col2)).item()
                     if corr is not None:
-                        correlations[col1][col2] = round(corr, 3)
+                        col_corrs[col2] = round(corr, 3)
+            if col_corrs:  # skip columns with no computed correlations (avoids empty {})
+                correlations[col1] = col_corrs
 
     return {
         "file": file_path,

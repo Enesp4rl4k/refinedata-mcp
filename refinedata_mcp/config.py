@@ -43,7 +43,14 @@ DB_QUERY_TIMEOUT = _int("REFINEDATA_DB_TIMEOUT", 60)
 DB_READ_ONLY = _bool("REFINEDATA_DB_READ_ONLY", True)
 
 # --- PII / toxicity ----------------------------------------------------------
-PII_LANGUAGE = os.environ.get("REFINEDATA_PII_LANGUAGE", "en")
+# Supports a comma-separated list of languages: e.g. "en,tr,de"
+# When multiple languages are given, each text cell is scanned with ALL of them
+# and the union of findings is anonymised (Presidio supports multi-language in
+# a single BatchAnalyzerEngine by passing language per item).
+_PII_LANGUAGE_RAW = os.environ.get("REFINEDATA_PII_LANGUAGE", "en")
+PII_LANGUAGES: list[str] = [lang.strip() for lang in _PII_LANGUAGE_RAW.split(",") if lang.strip()]
+# Back-compat alias used in older code paths
+PII_LANGUAGE: str = PII_LANGUAGES[0] if PII_LANGUAGES else "en"
 # Batch size for presidio's BatchAnalyzerEngine (spaCy nlp.pipe chunk size).
 PII_BATCH_SIZE = _int("REFINEDATA_PII_BATCH_SIZE", 256)
 DETOXIFY_MODEL = os.environ.get("REFINEDATA_DETOXIFY_MODEL", "original")
@@ -51,3 +58,19 @@ TOXICITY_BATCH_SIZE = _int("REFINEDATA_TOXICITY_BATCH_SIZE", 256)
 
 # --- Logging -----------------------------------------------------------------
 LOG_LEVEL = os.environ.get("REFINEDATA_LOG_LEVEL", "INFO")
+# Path to a JSONL audit log file. When set, every tool invocation is appended.
+AUDIT_LOG_PATH: str | None = os.environ.get("REFINEDATA_AUDIT_LOG") or None
+
+# --- Tool access control -----------------------------------------------------
+# Comma-separated list of tool names to enable, or "all" to enable everything.
+# Example: REFINEDATA_ENABLED_TOOLS=analyze_data,query_db,process_data
+_ENABLED_TOOLS_RAW = os.environ.get("REFINEDATA_ENABLED_TOOLS", "all").strip().lower()
+ENABLED_TOOLS: set[str] | None = (
+    None  # None means "all tools enabled"
+    if _ENABLED_TOOLS_RAW == "all"
+    else {t.strip() for t in _ENABLED_TOOLS_RAW.split(",") if t.strip()}
+)
+
+# --- Concurrency -------------------------------------------------------------
+# Maximum number of tool calls allowed to run simultaneously (0 = unlimited).
+MAX_CONCURRENT = _int("REFINEDATA_MAX_CONCURRENT", 0)
